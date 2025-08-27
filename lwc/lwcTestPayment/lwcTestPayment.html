@@ -1,0 +1,43 @@
+<template>
+    <lightning-card title="Payments CRUD" icon-name="standard:payment_gateway">
+        <div class="slds-m-around_medium">
+            <lightning-button label="Create New Payment" onclick={openCreateModal} variant="brand"></lightning-button>
+            <lightning-datatable
+                key-field="id"
+                data={payments}
+                columns={columns}
+                onrowaction={handleRowAction}
+                hide-checkbox-column>
+            </lightning-datatable>
+        </div>
+
+        <!-- Create/Edit Modal -->
+        <template if:true={showModal}>
+            <section role="dialog" tabindex="-1" aria-labelledby="modal-heading" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse" onclick={closeModal}>
+                            <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                        </button>
+                        <h2 id="modal-heading" class="slds-modal__title slds-hyphenate">{modalTitle}</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-input label="Amount" type="number" value={currentPayment.amount} onchange={handleInputChange} data-field="amount"></lightning-input>
+                        <lightning-input label="Currency" value={currentPayment.currency_x} onchange={handleInputChange} data-field="currency_x"></lightning-input>
+                        <lightning-input label="Status" value={currentPayment.status} onchange={handleInputChange} data-field="status"></lightning-input>
+                        <lightning-input label="Payment Method" value={currentPayment.payment_method} onchange={handleInputChange} data-field="payment_method"></lightning-input>
+                        <lightning-input label="Description" value={currentPayment.description} onchange={handleInputChange} data-field="description"></lightning-input>
+                        <lightning-input label="Customer Name" value={currentPayment.customer.name} onchange={handleCustomerChange} data-field="name"></lightning-input>
+                        <lightning-input label="Customer Email" value={currentPayment.customer.email} onchange={handleCustomerChange} data-field="email"></lightning-input>
+                        <lightning-input label="Customer Phone" value={currentPayment.customer.phone} onchange={handleCustomerChange} data-field="phone"></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModal}></lightning-button>
+                        <lightning-button label="Save" variant="brand" onclick={savePayment}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </lightning-card>
+</template>

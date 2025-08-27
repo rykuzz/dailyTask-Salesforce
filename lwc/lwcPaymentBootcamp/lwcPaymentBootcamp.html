@@ -1,0 +1,304 @@
+<template>
+    <lightning-card title="Tagihan Table LWC Version" icon-name="standard:account" variant="base">
+        
+        <!-- Action Button -->
+        <div slot="actions">
+            <lightning-button 
+                label="New Tagihan"
+                name="btnNew"
+                onclick={handleCLick}
+                variant="brand"
+                icon-name="utility:add">
+            </lightning-button>
+        </div>
+
+        <!-- Loading Spinner -->
+        <template if:true={isloading}>
+            <div class="slds-align_absolute-center slds-p-around_medium">
+                <lightning-spinner alternative-text="Loading..." size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <!-- Simple Table - Only Customer Name and Amount -->
+        <template if:false={isloading}>
+            <div class="slds-p-around_medium">
+                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                    <thead>
+                        <tr class="slds-line-height_reset">
+                            <th class="slds-text-title_caps" scope="col">Customer Name</th>
+                            <th class="slds-text-title_caps" scope="col">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={tagihanList} for:item="tagihan">
+                            <tr key={tagihan.Id} class="slds-hint-parent" onclick={handleRowClick} data-id={tagihan.Id} style="cursor: pointer;">
+                                <td>
+                                    <div class="slds-truncate" title={tagihan.Customer__r.Name}>
+                                        {tagihan.Customer__r.Name}
+                                    </div>
+                                </td>
+                                <td>
+                                    <lightning-formatted-number 
+                                        value={tagihan.Amount__c}
+                                        format-style="currency"
+                                        currency-code="IDR">
+                                    </lightning-formatted-number>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+
+                <!-- No Data Message -->
+                <template if:true={tagihanList}>
+                    <template if:false={tagihanList.length}>
+                        <div class="slds-text-align_center slds-p-around_large">
+                            <p>No tagihan records found.</p>
+                        </div>
+                    </template>
+                </template>
+            </div>
+        </template>
+    </lightning-card>
+
+    <!-- Modal for New/Edit Tagihan -->
+    <template if:true={showModalNew}>
+        <section role="dialog" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <!-- Modal Header -->
+                <header class="slds-modal__header">
+                    <lightning-button 
+                        icon-name="utility:close"
+                        onclick={closeModal}
+                        variant="base"
+                        class="slds-modal__close">
+                    </lightning-button>
+                    <h2 class="slds-text-heading_medium">{modalTitle}</h2>
+                </header>
+                
+                <!-- Modal Body -->
+                <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-form slds-form_stacked">
+                        
+                        <!-- Customer Lookup (Account) -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">
+                                <abbr class="slds-required">*</abbr> Customer (Account)
+                            </label>
+                            <lightning-record-picker
+                                label="Select Account"
+                                placeholder="Search Accounts..."
+                                object-api-name="Account"
+                                value={customerId}
+                                onchange={handleLookupChange}
+                                variant="label-hidden"
+                                disabled={isEditMode}>
+                            </lightning-record-picker>
+                        </div>
+
+                        <!-- Payment Method -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">
+                                <abbr class="slds-required">*</abbr> Payment Method
+                            </label>
+                            <lightning-combobox
+                                name="paymentMethod"
+                                value={paymentMethod}
+                                placeholder="Select Payment Method"
+                                options={paymentMethodOptions}
+                                onchange={handleInputChange}>
+                            </lightning-combobox>
+                        </div>
+
+                        <!-- Payment Method Details -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Payment Method Details</label>
+                            <lightning-input
+                                name="paymentMethodDetails"
+                                value={paymentMethodDetails}
+                                placeholder="Enter payment details"
+                                onchange={handleInputChange}>
+                            </lightning-input>
+                        </div>
+
+                        <!-- Amount -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">
+                                <abbr class="slds-required">*</abbr> Amount
+                            </label>
+                            <lightning-input 
+                                type="number"
+                                name="amount"
+                                value={amount}
+                                placeholder="Enter amount"
+                                min="1"
+                                onchange={handleInputChange}
+                                required>
+                            </lightning-input>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Status</label>
+                            <lightning-combobox
+                                name="status"
+                                value={status}
+                                placeholder="Select Status"
+                                options={statusOptions}
+                                onchange={handleInputChange}>
+                            </lightning-combobox>
+                        </div>
+
+                        <!-- Payment Date -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Payment Date</label>
+                            <lightning-input 
+                                type="date"
+                                name="paymentDate"
+                                value={paymentDate}
+                                onchange={handleInputChange}>
+                            </lightning-input>
+                        </div>
+
+                        <!-- Expired Date -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Expired Date</label>
+                            <lightning-input 
+                                type="date"
+                                name="expiredDate"
+                                value={expiredDate}
+                                onchange={handleInputChange}>
+                            </lightning-input>
+                        </div>
+
+                    </div>
+                </div>
+                
+                <!-- Modal Footer -->
+<footer class="slds-modal__footer">
+    <lightning-button 
+        label="Cancel"
+        onclick={closeModal}
+        variant="neutral">
+    </lightning-button>
+    <lightning-button 
+        label={buttonLabel}
+        onclick={buttonHandler}
+        variant="brand"
+        disabled={isloading}>
+    </lightning-button>
+</footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- Modal for Tagihan Detail dengan Edit Button -->
+    <template if:true={showModalDetail}>
+        <section role="dialog" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <!-- Modal Header -->
+                <header class="slds-modal__header">
+                    <lightning-button 
+                        icon-name="utility:close"
+                        onclick={closeDetailModal}
+                        variant="base"
+                        class="slds-modal__close">
+                    </lightning-button>
+                    <h2 class="slds-text-heading_medium">Tagihan Detail</h2>
+                </header>
+                
+                <!-- Modal Body - Detail Information -->
+                <div class="slds-modal__content slds-p-around_medium">
+                    <template if:true={selectedTagihan}>
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            
+                            <!-- Customer Information -->
+                            <div class="slds-col slds-size_1-of-1 slds-m-bottom_medium">
+                                <div class="slds-box slds-theme_shade">
+                                    <h3 class="slds-text-heading_small slds-m-bottom_small">Customer Information</h3>
+                                    <dl class="slds-list_horizontal slds-wrap">
+                                        <dt class="slds-item_label slds-text-color_weak slds-truncate" title="Customer Name">Customer Name:</dt>
+                                        <dd class="slds-item_detail slds-truncate" title={selectedTagihan.Customer__r.Name}>{selectedTagihan.Customer__r.Name}</dd>
+                                    </dl>
+                                </div>
+                            </div>
+
+                            <!-- Payment Information -->
+                            <div class="slds-col slds-size_1-of-1 slds-m-bottom_medium">
+                                <div class="slds-box slds-theme_default">
+                                    <h3 class="slds-text-heading_small slds-m-bottom_small">Payment Information</h3>
+                                    <dl class="slds-list_horizontal slds-wrap">
+                                        <dt class="slds-item_label slds-text-color_weak slds-truncate" title="Payment Method">Payment Method:</dt>
+                                        <dd class="slds-item_detail slds-truncate">{selectedTagihan.Payment_Method__c}</dd>
+                                        
+                                        <dt class="slds-item_label slds-text-color_weak slds-truncate" title="Payment Method Details">Payment Details:</dt>
+                                        <dd class="slds-item_detail slds-truncate">{selectedTagihan.Payment_Method_Details__c}</dd>
+                                        
+                                        <dt class="slds-item_label slds-text-color_weak slds-truncate" title="Amount">Amount:</dt>
+                                        <dd class="slds-item_detail">
+                                            <lightning-formatted-number 
+                                                value={selectedTagihan.Amount__c}
+                                                format-style="currency"
+                                                currency-code="IDR">
+                                            </lightning-formatted-number>
+                                        </dd>
+                                        
+                                        <dt class="slds-item_label slds-text-color_weak slds-truncate" title="Status">Status:</dt>
+                                        <dd class="slds-item_detail">
+                                            <lightning-badge 
+                                                label={selectedTagihan.Status__c}
+                                                variant={selectedTagihan.statusVariant}>
+                                            </lightning-badge>
+                                        </dd>
+                                    </dl>
+                                </div>
+                            </div>
+
+                            <!-- Date Information -->
+                            <div class="slds-col slds-size_1-of-1">
+                                <div class="slds-box slds-theme_shade">
+                                    <h3 class="slds-text-heading_small slds-m-bottom_small">Date Information</h3>
+                                    <dl class="slds-list_horizontal slds-wrap">
+                                        <dt class="slds-item_label slds-text-color_weak slds-truncate" title="Payment Date">Payment Date:</dt>
+                                        <dd class="slds-item_detail slds-truncate">{selectedTagihan.Payment_Date__c}</dd>
+                                        
+                                        <dt class="slds-item_label slds-text-color_weak slds-truncate" title="Expired Date">Expired Date:</dt>
+                                        <dd class="slds-item_detail slds-truncate">{selectedTagihan.Expired_Date__c}</dd>
+                                        
+                                        <dt class="slds-item_label slds-text-color_weak slds-truncate" title="External ID">External ID:</dt>
+                                        <dd class="slds-item_detail slds-truncate">{selectedTagihan.External_Id__c}</dd>
+                                    </dl>
+                                </div>
+                            </div>
+
+                        </div>
+                    </template>
+                </div>
+                
+                <!-- Modal Footer dengan Edit Button -->
+<footer class="slds-modal__footer">
+    <lightning-button 
+        label="Delete"
+        onclick={deleteTagihan}
+        variant="destructive"
+        icon-name="utility:delete"
+        class="slds-m-right_medium">
+    </lightning-button>
+    <lightning-button 
+        label="Edit"
+        onclick={openEditModal}
+        variant="brand"
+        icon-name="utility:edit">
+    </lightning-button>
+    <lightning-button 
+        label="Close"
+        onclick={closeDetailModal}
+        variant="neutral">
+    </lightning-button>
+</footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+</template>

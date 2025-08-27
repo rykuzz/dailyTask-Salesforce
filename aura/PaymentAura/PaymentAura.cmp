@@ -1,0 +1,468 @@
+<aura:component controller="PaymentController" implements="flexipage:availableForAllPageTypes,force:appHostable">
+    <!-- Attributes -->
+    <aura:attribute name="paymentList" type="List" default="[]"/>
+    <aura:attribute name="allData" type="List" default="[]"/>
+    <aura:attribute name="isLoading" type="Boolean" default="true"/>
+    <aura:attribute name="errorMessage" type="String" default=""/>
+    
+    <!-- Pagination attributes -->
+    <aura:attribute name="pageSize" type="Integer" default="5"/>
+    <aura:attribute name="currentPage" type="Integer" default="1"/>
+    <aura:attribute name="totalRecords" type="Integer" default="0"/>
+    <aura:attribute name="totalPages" type="Integer" default="0"/>
+    
+    <!-- Modal attributes -->
+    <aura:attribute name="showModal" type="Boolean" default="false"/>
+    <aura:attribute name="selectedPayment" type="Map" default="{}"/>
+    <aura:attribute name="loadingDetail" type="Boolean" default="false"/>
+    
+    <!-- New Payment Form attributes -->
+    <aura:attribute name="showNewPaymentModal" type="Boolean" default="false"/>
+    <aura:attribute name="isCreating" type="Boolean" default="false"/>
+    <aura:attribute name="newPayment" type="Map" default="{
+        'amount': '',
+        'status': 'pending',
+        'paymentMethod': '',
+        'description': '',
+        'customerName': '',
+        'customerEmail': '',
+        'customerPhone': ''
+    }"/>
+    
+    <aura:handler name="init" value="{!this}" action="{!c.doInit}"/>
+
+    <lightning:card title="Payment Data from Server" iconName="standard:orders">
+        
+        <!-- Action Buttons -->
+        <aura:set attribute="actions">
+            <lightning:button 
+                label="New Payment"
+                onclick="{!c.openNewPaymentModal}"
+                variant="brand"
+                iconName="utility:add"
+                disabled="{!v.isLoading}"/>
+            <lightning:button 
+                label="Refresh"
+                onclick="{!c.refreshData}"
+                variant="neutral"
+                iconName="utility:refresh"
+                disabled="{!v.isLoading}"/>
+        </aura:set>
+        
+        <!-- Loading Spinner -->
+        <aura:if isTrue="{!v.isLoading}">
+            <div class="slds-align_absolute-center slds-p-around_medium">
+                <lightning:spinner alternativeText="Loading..." size="medium" />
+                <div class="slds-text-align_center slds-m-top_small">
+                    <p class="slds-text-body_small slds-text-color_weak">Loading payment data...</p>
+                </div>
+            </div>
+        </aura:if>
+
+        <!-- Error Message -->
+        <aura:if isTrue="{!and(not(v.isLoading), not(empty(v.errorMessage)))}">
+            <div class="slds-notify slds-notify_alert slds-theme_alert-texture slds-theme_error slds-m-around_medium">
+                <lightning:icon iconName="utility:error" size="x-small" class="slds-m-right_x-small"/>
+                <h2>{!v.errorMessage}</h2>
+            </div>
+        </aura:if>
+
+        <!-- Main Content -->
+        <aura:if isTrue="{!and(not(v.isLoading), empty(v.errorMessage))}">
+            
+            <!-- Header Info -->
+            <div class="slds-grid slds-grid_align-spread slds-m-around_medium">
+                <div class="slds-col slds-no-flex">
+                    <!-- Records Info -->
+                    <div class="slds-text-align_right">
+                        <p class="slds-text-body_small slds-text-color_weak">
+                            Showing {!((v.currentPage - 1) * v.pageSize) + 1} - 
+                            {!v.currentPage * v.pageSize > v.totalRecords ? v.totalRecords : v.currentPage * v.pageSize} 
+                            of {!v.totalRecords} records
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Payment Table -->
+            <div class="slds-scrollable_x">
+                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                    <thead>
+                        <tr class="slds-line-height_reset">
+                            <th class="slds-text-title_caps slds-text-align_center" scope="col" style="width: 25%;">
+                                <div class="slds-truncate" title="Payment ID">
+                                    <lightning:icon iconName="utility:number_input" size="xx-small" class="slds-m-right_xx-small"/>
+                                    ID
+                                </div>
+                            </th>
+                            <th class="slds-text-title_caps slds-text-align_center" scope="col" style="width: 40%;">
+                                <div class="slds-truncate" title="Payment Amount">
+                                    <lightning:icon iconName="utility:currency" size="xx-small" class="slds-m-right_xx-small"/>
+                                    Amount
+                                </div>
+                            </th>
+                            <th class="slds-text-title_caps slds-text-align_center" scope="col" style="width: 35%;">
+                                <div class="slds-truncate" title="Payment Status">
+                                    <lightning:icon iconName="utility:activity" size="xx-small" class="slds-m-right_xx-small"/>
+                                    Status
+                                </div>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <aura:iteration items="{!v.paymentList}" var="payment" indexVar="index">
+                            <tr class="slds-hint-parent slds-cursor_pointer" 
+                                onclick="{!c.handleRowClick}" 
+                                data-payment-id="{!payment.id}"
+                                title="Click to view details">
+                                <td data-label="ID" class="slds-text-align_center">
+                                    <div class="slds-truncate" title="{!payment.id}">
+                                        <lightning:badge label="{!payment.id}" variant="inverse"/>
+                                    </div>
+                                </td>
+                                <td data-label="Amount" class="slds-text-align_center">
+                                    <div class="slds-truncate slds-text-heading_small">
+                                        <lightning:formattedNumber 
+                                            value="{!payment.amount}"
+                                            minimumFractionDigits="0"
+                                            maximumFractionDigits="0"/>
+                                    </div>
+                                </td>
+                                <td data-label="Status" class="slds-text-align_center">
+                                    <lightning:badge 
+                                        label="{!payment.status}"
+                                        variant="{!payment.status == 'paid' ? 'success' :
+                                                (payment.status == 'pending' ? 'warning' : 
+                                                (payment.status == 'failed' ? 'error' : 'inverse'))}"/>
+                                </td>
+                            </tr>
+                        </aura:iteration>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination Controls -->
+            <div class="slds-card__footer">
+                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center slds-p-around_small">
+                    <!-- Previous Button -->
+                    <div class="slds-col slds-no-flex">
+                        <lightning:button 
+                            label="Previous"
+                            iconName="utility:chevronleft"
+                            iconPosition="left"
+                            onclick="{!c.handlePrevious}"
+                            disabled="{!v.currentPage == 1}"
+                            variant="neutral"/>
+                    </div>
+                    
+                    <!-- Page Info -->
+                    <div class="slds-col slds-text-align_center">
+                        <div class="slds-grid slds-grid_align-center slds-grid_vertical-align-center">
+                            <div class="slds-col slds-no-flex">
+                                <p class="slds-text-body_small slds-text-color_weak">Page</p>
+                            </div>
+                            <div class="slds-col slds-no-flex slds-m-horizontal_x-small">
+                                <lightning:badge label="{!v.currentPage}" variant="brand"/>
+                            </div>
+                            <div class="slds-col slds-no-flex">
+                                <p class="slds-text-body_small slds-text-color_weak">of {!v.totalPages}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Next Button -->
+                    <div class="slds-col slds-no-flex">
+                        <lightning:button 
+                            label="Next"
+                            iconName="utility:chevronright"
+                            iconPosition="right"
+                            onclick="{!c.handleNext}"
+                            disabled="{!v.currentPage >= v.totalPages}"
+                            variant="neutral"/>
+                    </div>
+                </div>
+            </div>
+
+            <!-- No Data Message -->
+            <aura:if isTrue="{!v.paymentList.length == 0}">
+                <div class="slds-text-align_center slds-p-around_large">
+                    <div class="slds-illustration slds-illustration_small">
+                        <lightning:icon iconName="utility:database" size="large" class="slds-m-bottom_small" variant="inverse"/>
+                        <div class="slds-text-heading_medium slds-m-bottom_x-small slds-text-color_weak">No Payment Data</div>
+                        <p class="slds-text-body_regular slds-text-color_weak">No payment records found from the server.</p>
+                        <lightning:button 
+                            label="Refresh Data"
+                            onclick="{!c.refreshData}"
+                            variant="brand"
+                            class="slds-m-top_medium"/>
+                    </div>
+                </div>
+            </aura:if>
+        </aura:if>
+    </lightning:card>
+
+    <!-- Payment Detail Modal -->
+    <aura:if isTrue="{!v.showModal}">
+        <div class="slds-modal slds-fade-in-open" aria-hidden="false" role="dialog">
+            <div class="slds-modal__container">
+                <!-- Modal Header -->
+                <header class="slds-modal__header">
+                    <lightning:button 
+                        iconName="utility:close"
+                        onclick="{!c.closeModal}"
+                        variant="base"
+                        class="slds-modal__close"/>
+                    <h2 class="slds-text-heading_medium slds-hyphenate">
+                        <lightning:icon iconName="standard:orders" size="small" class="slds-m-right_small"/>
+                        Payment Details
+                    </h2>
+                </header>
+                
+                <!-- Modal Body -->
+                <div class="slds-modal__content slds-p-around_medium">
+                    <aura:if isTrue="{!v.loadingDetail}">
+                        <div class="slds-align_absolute-center slds-p-around_large">
+                            <lightning:spinner alternativeText="Loading payment details..." size="medium" />
+                        </div>
+                        <aura:set attribute="else">
+                            <div class="slds-form slds-form_stacked">
+                                <!-- Payment ID -->
+                                <div class="slds-form-element slds-m-bottom_medium">
+                                    <label class="slds-form-element__label">
+                                        <lightning:icon iconName="utility:number_input" size="xx-small" class="slds-m-right_x-small"/>
+                                        Payment ID
+                                    </label>
+                                    <div class="slds-form-element__control">
+                                        <lightning:badge label="{!v.selectedPayment.id}" variant="inverse" class="slds-text-heading_small"/>
+                                    </div>
+                                </div>
+
+                                <!-- Amount -->
+                                <div class="slds-form-element slds-m-bottom_medium">
+                                    <label class="slds-form-element__label">
+                                        <lightning:icon iconName="utility:currency" size="xx-small" class="slds-m-right_x-small"/>
+                                        Amount
+                                    </label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-text-heading_large slds-text-color_success">
+                                            <lightning:formattedNumber 
+                                                value="{!v.selectedPayment.amount}"
+                                                minimumFractionDigits="0"
+                                                maximumFractionDigits="0"/>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Status -->
+                                <div class="slds-form-element slds-m-bottom_medium">
+                                    <label class="slds-form-element__label">
+                                        <lightning:icon iconName="utility:activity" size="xx-small" class="slds-m-right_x-small"/>
+                                        Status
+                                    </label>
+                                    <div class="slds-form-element__control">
+                                        <lightning:badge 
+                                            label="{!v.selectedPayment.status}"
+                                            variant="{!v.selectedPayment.status == 'paid' ? 'success' :
+                                                    (v.selectedPayment.status == 'pending' ? 'warning' : 
+                                                    (v.selectedPayment.status == 'failed' ? 'error' : 'inverse'))}"
+                                            class="slds-text-heading_small"/>
+                                    </div>
+                                </div>
+
+                                <!-- Additional Details -->
+                                <aura:if isTrue="{!not(empty(v.selectedPayment.customer))}">
+                                    <div class="slds-form-element slds-m-bottom_medium">
+                                        <label class="slds-form-element__label">
+                                            <lightning:icon iconName="utility:user" size="xx-small" class="slds-m-right_x-small"/>
+                                            Customer
+                                        </label>
+                                        <div class="slds-form-element__control">
+                                            <p class="slds-text-body_regular">{!v.selectedPayment.customer}</p>
+                                        </div>
+                                    </div>
+                                </aura:if>
+
+                                <aura:if isTrue="{!not(empty(v.selectedPayment.paymentMethod))}">
+                                    <div class="slds-form-element slds-m-bottom_medium">
+                                        <label class="slds-form-element__label">
+                                            <lightning:icon iconName="utility:salesforce1" size="xx-small" class="slds-m-right_x-small"/>
+                                            Payment Method
+                                        </label>
+                                        <div class="slds-form-element__control">
+                                            <p class="slds-text-body_regular">{!v.selectedPayment.paymentMethod}</p>
+                                        </div>
+                                    </div>
+                                </aura:if>
+
+                                <aura:if isTrue="{!not(empty(v.selectedPayment.description))}">
+                                    <div class="slds-form-element slds-m-bottom_medium">
+                                        <label class="slds-form-element__label">
+                                            <lightning:icon iconName="utility:description" size="xx-small" class="slds-m-right_x-small"/>
+                                            Description
+                                        </label>
+                                        <div class="slds-form-element__control">
+                                            <p class="slds-text-body_regular">{!v.selectedPayment.description}</p>
+                                        </div>
+                                    </div>
+                                </aura:if>
+
+                                <aura:if isTrue="{!not(empty(v.selectedPayment.createdDate))}">
+                                    <div class="slds-form-element slds-m-bottom_medium">
+                                        <label class="slds-form-element__label">
+                                            <lightning:icon iconName="utility:event" size="xx-small" class="slds-m-right_x-small"/>
+                                            Created Date
+                                        </label>
+                                        <div class="slds-form-element__control">
+                                            <lightning:formattedDateTime value="{!v.selectedPayment.createdDate}"/>
+                                        </div>
+                                    </div>
+                                </aura:if>
+                            </div>
+                        </aura:set>
+                    </aura:if>
+                </div>
+                
+                <!-- Modal Footer -->
+                <footer class="slds-modal__footer">
+                    <lightning:button 
+                        label="Close"
+                        onclick="{!c.closeModal}"
+                        variant="neutral"/>
+                    <lightning:button 
+                        label="Refresh Details"
+                        onclick="{!c.refreshPaymentDetail}"
+                        variant="brand"
+                        disabled="{!v.loadingDetail}"/>
+                </footer>
+            </div>
+        </div>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </aura:if>
+
+    <!-- New Payment Modal -->
+    <aura:if isTrue="{!v.showNewPaymentModal}">
+        <div class="slds-modal slds-fade-in-open" aria-hidden="false" role="dialog">
+            <div class="slds-modal__container" style="max-width: 40rem;">
+                <!-- Modal Header -->
+                <header class="slds-modal__header">
+                    <lightning:button 
+                        iconName="utility:close"
+                        onclick="{!c.closeNewPaymentModal}"
+                        variant="base"
+                        class="slds-modal__close"/>
+                    <h2 class="slds-text-heading_medium slds-hyphenate">
+                        <lightning:icon iconName="utility:add" size="small" class="slds-m-right_small"/>
+                        Create New Payment
+                    </h2>
+                </header>
+                
+                <!-- Modal Body -->
+                <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-form slds-form_stacked">
+                        <!-- Amount -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">
+                                <abbr class="slds-required" title="required">*</abbr>
+                                Amount
+                            </label>
+                            <div class="slds-form-element__control">
+                                <lightning:input 
+                                    type="text"
+                                    value="{!v.newPayment.amount}"
+                                    placeholder="Enter amount (e.g., 100000)"
+                                    required="true"/>
+                            </div>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Status</label>
+                            <div class="slds-form-element__control">
+                                <lightning:input 
+                                    type="text"
+                                    value="{!v.newPayment.status}"
+                                    placeholder="Enter status (e.g., pending, paid, failed)"/>
+                            </div>
+                        </div>
+
+                        <!-- Payment Method -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Payment Method</label>
+                            <div class="slds-form-element__control">
+                                <lightning:input 
+                                    type="text"
+                                    value="{!v.newPayment.paymentMethod}"
+                                    placeholder="Enter payment method (e.g., credit_card, bank_transfer)"/>
+                            </div>
+                        </div>
+
+                        <!-- Customer Name -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">
+                                <abbr class="slds-required" title="required">*</abbr>
+                                Customer Name
+                            </label>
+                            <div class="slds-form-element__control">
+                                <lightning:input 
+                                    value="{!v.newPayment.customerName}"
+                                    placeholder="Enter customer name"
+                                    required="true"/>
+                            </div>
+                        </div>
+
+                        <!-- Customer Email -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">
+                                <abbr class="slds-required" title="required">*</abbr>
+                                Customer Email
+                            </label>
+                            <div class="slds-form-element__control">
+                                <lightning:input 
+                                    type="email"
+                                    value="{!v.newPayment.customerEmail}"
+                                    placeholder="Enter customer email"
+                                    required="true"/>
+                            </div>
+                        </div>
+
+                        <!-- Customer Phone -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Customer Phone</label>
+                            <div class="slds-form-element__control">
+                                <lightning:input 
+                                    type="tel"
+                                    value="{!v.newPayment.customerPhone}"
+                                    placeholder="Enter customer phone"/>
+                            </div>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Description</label>
+                            <div class="slds-form-element__control">
+                                <lightning:textarea 
+                                    value="{!v.newPayment.description}"
+                                    placeholder="Enter payment description"
+                                    rows="3"/>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Modal Footer -->
+                <footer class="slds-modal__footer">
+                    <lightning:button 
+                        label="Cancel"
+                        onclick="{!c.closeNewPaymentModal}"
+                        variant="neutral"/>
+                    <lightning:button 
+                        label="{!v.isCreating ? 'Creating...' : 'Create Payment'}"
+                        onclick="{!c.createNewPayment}"
+                        variant="brand"
+                        disabled="{!v.isCreating}"/>
+                </footer>
+            </div>
+        </div>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </aura:if>
+</aura:component>

@@ -1,0 +1,79 @@
+<template>
+    <lightning-card title="Tagihan Counter" icon-name="standard:orders" variant="base">
+        
+        <!-- Refresh Button -->
+        <div slot="actions">
+            <lightning-button 
+                label="Refresh"
+                icon-name="utility:refresh"
+                onclick={handleRefresh}
+                variant="neutral"
+                disabled={isLoading}>
+            </lightning-button>
+        </div>
+
+        <!-- Loading Spinner -->
+        <template if:true={isLoading}>
+            <div class="slds-align_absolute-center slds-p-around_medium">
+                <lightning-spinner alternative-text="Loading..." size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <!-- Counter Content -->
+        <div class="slds-p-around_medium">
+            
+            <!-- Total Tagihan Counter -->
+            <div class="slds-box slds-theme_default slds-text-align_center slds-m-bottom_medium">
+                <h2 class="slds-text-heading_medium slds-text-color_default slds-m-bottom_small">
+                    Total Tagihan
+                </h2>
+                <div class="slds-text-heading_large slds-text-color_success">
+                    <lightning-formatted-number value={totalTagihan}></lightning-formatted-number>
+                </div>
+            </div>
+
+            <!-- Status Breakdown -->
+            <template if:true={statusCounts}>
+                <template if:true={statusCounts.length}>
+                    <div class="slds-box slds-theme_shade">
+                        <h3 class="slds-text-heading_small slds-m-bottom_medium">Breakdown by Status</h3>
+                        
+                        <!-- Status Grid -->
+                        <div class="slds-grid slds-wrap slds-gutters_small">
+                            <template for:each={statusCounts} for:item="statusCount">
+                                <div key={statusCount.status} class="slds-col slds-size_1-of-2 slds-medium-size_1-of-4">
+                                    <div class="slds-box slds-box_small slds-text-align_center" style="border: 1px solid #dddbda;">
+                                        <div class="slds-m-bottom_x-small">
+                                            <lightning-badge 
+                                                label={statusCount.status}
+                                                variant={statusCount.variant}>
+                                            </lightning-badge>
+                                        </div>
+                                        <div class="slds-text-heading_medium slds-text-color_default">
+                                            <lightning-formatted-number value={statusCount.count}></lightning-formatted-number>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </template>
+
+            <!-- Empty State -->
+            <template if:false={totalTagihan}>
+                <div class="slds-text-align_center slds-p-around_large">
+                    <lightning-icon 
+                        icon-name="utility:info" 
+                        size="large" 
+                        variant="inverse"
+                        class="slds-m-bottom_small">
+                    </lightning-icon>
+                    <p class="slds-text-heading_small">No Tagihan records found</p>
+                    <p class="slds-text-color_weak">Create your first tagihan to see the counter</p>
+                </div>
+            </template>
+
+        </div>
+    </lightning-card>
+</template>

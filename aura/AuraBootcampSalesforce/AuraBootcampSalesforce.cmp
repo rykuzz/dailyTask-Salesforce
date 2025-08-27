@@ -1,0 +1,251 @@
+<aura:component implements="flexipage:availableForRecordHome,flexipage:availableForAllPageTypes"
+    controller="BootcampSalesforceLeadsController">
+
+    <!-- Existing attributes -->
+    <aura:attribute name="leads" type="List"></aura:attribute>
+    <aura:attribute name="tableHeaders" type="List"></aura:attribute>
+    <aura:attribute name="showFormNew" type="boolean" default="false"></aura:attribute>
+    
+    <!-- Pagination attributes -->
+    <aura:attribute name="pageSize" type="Integer" default="5"></aura:attribute>
+    <aura:attribute name="offset" type="Integer" default="0"></aura:attribute>
+    <aura:attribute name="hasMore" type="Boolean" default="true"></aura:attribute>
+    <aura:attribute name="isLoading" type="Boolean" default="false"></aura:attribute>
+
+    <!-- Input attributes for create -->
+    <aura:attribute name="firstName" type="String"></aura:attribute>
+    <aura:attribute name="lastName" type="String"></aura:attribute>
+    <aura:attribute name="company" type="String"></aura:attribute>
+    <aura:attribute name="email" type="String"></aura:attribute>
+
+    <!-- Edit Modal attributes -->
+    <aura:attribute name="showFormEdit" type="boolean" default="false"></aura:attribute>
+    <aura:attribute name="selectedLead" type="Object"></aura:attribute>
+    <aura:attribute name="editFirstName" type="String"></aura:attribute>
+    <aura:attribute name="editLastName" type="String"></aura:attribute>
+    <aura:attribute name="editCompany" type="String"></aura:attribute>
+    <aura:attribute name="editEmail" type="String"></aura:attribute>
+    <aura:attribute name="isSaving" type="Boolean" default="false"></aura:attribute>
+
+    <!-- Delete attributes -->
+    <aura:attribute name="isDeleting" type="Boolean" default="false"></aura:attribute>
+
+    <!-- Validation attributes -->
+    <aura:attribute name="emailError" type="String" default=""></aura:attribute>
+    <aura:attribute name="lastNameError" type="String" default=""></aura:attribute>
+    <aura:attribute name="editEmailError" type="String" default=""></aura:attribute>
+    <aura:attribute name="editLastNameError" type="String" default=""></aura:attribute>
+
+    <aura:handler name="init" value="{!this}" action="{!c.doInit}"></aura:handler>
+
+    <!-- UI -->
+    <lightning:card title="Lead Management">
+        <aura:set attribute="actions">
+            <lightning:button name="buttonNew" variant="brand" label="New Lead" onclick="{! c.handleClick }" />
+        </aura:set>
+
+        <!-- Scrollable Table Container -->
+        <div class="table-container" style="max-height: 400px; overflow-y: auto;" onscroll="{!c.handleScroll}">
+            <table class="slds-table slds-table_bordered slds-table_striped">
+                <thead>
+                    <tr>
+                        <aura:iteration items="{!v.tableHeaders}" var="tableHead" indexVar="i">
+                            <th class="slds-text-align_center">{!tableHead.columnLabel}</th>
+                        </aura:iteration>
+                        <th class="slds-text-align_center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <aura:iteration items="{!v.leads}" var="lead" indexVar="index">
+                        <tr class="slds-hint-parent" 
+                            style="cursor: pointer;"
+                            data-lead-id="{!lead.Id}"
+                            data-lead-firstname="{!lead.FirstName}"
+                            data-lead-lastname="{!lead.LastName}"
+                            data-lead-company="{!lead.Company}"
+                            data-lead-email="{!lead.Email}"
+                            onclick="{!c.handleRowClick}">
+                            <td class="slds-text-align_center">
+                                <div class="slds-truncate" title="{!lead.FirstName}">
+                                    {!lead.FirstName}
+                                </div>
+                            </td>
+                            <td class="slds-text-align_center">
+                                <div class="slds-truncate" title="{!lead.LastName}">
+                                    {!lead.LastName}
+                                </div>
+                            </td>
+                            <td class="slds-text-align_center">
+                                <div class="slds-truncate" title="{!lead.Email}">
+                                    {!lead.Email}
+                                </div>
+                            </td>
+                            <td class="slds-text-align_center">
+                                <div class="slds-truncate" title="{!lead.Company}">
+                                    {!lead.Company}
+                                </div>
+                            </td>
+                            <td class="slds-text-align_center" onclick="{!c.handleDeleteClick}">
+                                <lightning:buttonIcon 
+                                    iconName="utility:delete" 
+                                    size="small" 
+                                    variant="destructive" 
+                                    alternativeText="Delete"
+                                    title="Delete Lead"
+                                    disabled="{!v.isDeleting}"/>
+                            </td>
+                        </tr>
+                    </aura:iteration>
+                </tbody>
+            </table>
+            
+            <!-- Loading Indicator -->
+            <aura:if isTrue="{!v.isLoading}">
+                <div class="slds-align_absolute-center slds-p-around_medium">
+                    <lightning:spinner alternativeText="Loading..." size="small" />
+                </div>
+            </aura:if>
+            
+            <!-- No Data Message -->
+            <aura:if isTrue="{!and(not(v.isLoading), v.leads.length == 0)}">
+                <div class="slds-text-align_center slds-p-around_medium">
+                    <div class="slds-illustration slds-illustration_small">
+                        <lightning:icon iconName="utility:database" size="large" class="slds-m-bottom_small"/>
+                        <div class="slds-text-heading_medium slds-m-bottom_x-small">No Data</div>
+                        <p class="slds-text-body_regular">No leads found. Click "New Lead" to create one.</p>
+                    </div>
+                </div>
+            </aura:if>
+        </div>
+    </lightning:card>
+
+    <!-- Create Modal -->
+    <aura:if isTrue="{!v.showFormNew}">
+        <div class="demo-only" style="height: 600px;">
+            <section role="dialog" tabindex="-1" aria-labelledby="modal-heading-01" aria-modal="true"
+                aria-describedby="modal-content-id-1" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <lightning:buttonIcon name="buttonClose" iconName="utility:close" class="slds-modal__close"
+                            size="large" variant="bare" alternativeText="Close" onclick="{! c.handleClick }" />
+                        <h2 id="modal-heading-01" class="slds-text-heading_medium slds-hyphenate">Create New Lead</h2>
+                    </header>
+
+                    <div class="slds-modal__content slds-p-around_medium" id="modal-content-id-1">
+                        <div class="slds-grid">
+                            <div class="slds-col slds-p-horizontal_medium">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">First Name</label>
+                                    <lightning:input name="textFirstName" type="text" variant="label-hidden" 
+                                        placeholder="type your first name here..." value="{! v.firstName}"/>
+                                </div>
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Last Name *</label>
+                                    <lightning:input name="textLastName" type="text" variant="label-hidden" 
+                                        placeholder="type your last name here..." value="{! v.lastName}"
+                                        onchange="{!c.validateLastName}" required="true"/>
+                                    <aura:if isTrue="{!not(empty(v.lastNameError))}">
+                                        <div class="slds-form-element__help slds-text-color_error">
+                                            {!v.lastNameError}
+                                        </div>
+                                    </aura:if>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-p-horizontal_medium">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Company</label>
+                                    <lightning:input name="textCompany" type="text" variant="label-hidden" 
+                                        placeholder="type your company name here..." value="{! v.company}"/>
+                                </div>
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Email</label>
+                                    <lightning:input name="textEmail" type="email" variant="label-hidden" 
+                                        placeholder="type your email here..." value="{! v.email}"
+                                        onchange="{!c.validateEmail}"/>
+                                    <aura:if isTrue="{!not(empty(v.emailError))}">
+                                        <div class="slds-form-element__help slds-text-color_error">
+                                            {!v.emailError}
+                                        </div>
+                                    </aura:if>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="slds-modal__footer">
+                        <lightning:button name="buttonSave" variant="brand" label="Save" title="Save" onclick="{! c.handleClick }" />
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </div>
+    </aura:if>
+
+    <!-- Edit Modal -->
+    <aura:if isTrue="{!v.showFormEdit}">
+        <div class="demo-only" style="height: 600px;">
+            <section role="dialog" tabindex="-1" aria-labelledby="modal-heading-02" aria-modal="true"
+                aria-describedby="modal-content-id-2" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <lightning:buttonIcon name="buttonCloseEdit" iconName="utility:close" class="slds-modal__close"
+                            size="large" variant="bare" alternativeText="Close" onclick="{! c.handleClick }" />
+                        <h2 id="modal-heading-02" class="slds-text-heading_medium slds-hyphenate">
+                            Edit Lead - {!v.selectedLead.FirstName} {!v.selectedLead.LastName}
+                        </h2>
+                    </header>
+
+                    <div class="slds-modal__content slds-p-around_medium" id="modal-content-id-2">
+                        <div class="slds-grid">
+                            <div class="slds-col slds-p-horizontal_medium">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">First Name</label>
+                                    <lightning:input type="text" variant="label-hidden" 
+                                        placeholder="type your first name here..." value="{! v.editFirstName}"/>
+                                </div>
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Last Name *</label>
+                                    <lightning:input type="text" variant="label-hidden" 
+                                        placeholder="type your last name here..." value="{! v.editLastName}"
+                                        onchange="{!c.validateEditLastName}" required="true"/>
+                                    <aura:if isTrue="{!not(empty(v.editLastNameError))}">
+                                        <div class="slds-form-element__help slds-text-color_error">
+                                            {!v.editLastNameError}
+                                        </div>
+                                    </aura:if>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-p-horizontal_medium">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Company</label>
+                                    <lightning:input type="text" variant="label-hidden" 
+                                        placeholder="type your company name here..." value="{! v.editCompany}"/>
+                                </div>
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Email</label>
+                                    <lightning:input type="email" variant="label-hidden" 
+                                        placeholder="type your email here..." value="{! v.editEmail}"
+                                        onchange="{!c.validateEditEmail}"/>
+                                    <aura:if isTrue="{!not(empty(v.editEmailError))}">
+                                        <div class="slds-form-element__help slds-text-color_error">
+                                            {!v.editEmailError}
+                                        </div>
+                                    </aura:if>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="slds-modal__footer">
+                        <lightning:button name="buttonCancelEdit" variant="neutral" label="Cancel" onclick="{! c.handleClick }" />
+                        <lightning:button name="buttonUpdate" variant="brand" 
+                            label="{!v.isSaving ? 'Updating...' : 'Update'}" 
+                            onclick="{! c.handleClick }" 
+                            disabled="{!v.isSaving}"/>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </div>
+    </aura:if>
+</aura:component>

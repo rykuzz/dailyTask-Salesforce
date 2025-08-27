@@ -1,0 +1,12 @@
+<apex:page >
+    
+    <h1>Image From a Static Resource</h1>
+    
+    <p>This kitten image is stored inside the 'vfimagetest' static resource:</p>
+    
+    <apex:image value="{!URLFOR($Resource.vfimagetest, 'cats/kitten1.jpg')}" 
+        alt="A cute kitten"
+        width="300"
+        />
+
+</apex:page>

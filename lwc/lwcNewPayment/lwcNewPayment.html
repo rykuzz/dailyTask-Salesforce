@@ -1,0 +1,597 @@
+<template>
+    <lightning-card title="Payment Management" icon-name="standard:payment_gateway">
+        <div class="slds-p-around_medium">
+            <!-- Loading Spinner -->
+            <template if:true={isLoading}>
+                <div class="slds-is-relative slds-p-vertical_large">
+                    <lightning-spinner alternative-text="Loading..." size="medium" class="slds-align_absolute-center"></lightning-spinner>
+                </div>
+            </template>
+
+            <!-- Header Section -->
+            <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_medium">
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                    <h1 class="slds-text-heading_medium slds-m-bottom_small">Payment Management</h1>
+                    <p class="slds-text-body_small slds-text-color_weak">Manage your payment transactions</p>
+                </div>
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-text-align_right">
+                    <lightning-button
+                        variant="brand"
+                        label="New Payment"
+                        icon-name="utility:add"
+                        onclick={openCreateModal}
+                    ></lightning-button>
+                    <lightning-button
+                        variant="neutral"
+                        label="Refresh"
+                        icon-name="utility:refresh"
+                        onclick={handleRefresh}
+                        class="slds-m-left_x-small"
+                    ></lightning-button>
+                </div>
+            </div>
+
+            <!-- Payment List -->
+            <div class="slds-card">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center slds-has-flexi-truncate">
+                        <div class="slds-media__figure">
+                            <lightning-icon icon-name="standard:data" size="small"></lightning-icon>
+                        </div>
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">
+                                <span>Payment List</span>
+                            </h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <lightning-datatable
+                        key-field="id"
+                        data={payments}
+                        columns={columns}
+                        onrowaction={handleRowAction}
+                        sorted-by={sortBy}
+                        sorted-direction={sortDirection}
+                        onsort={handleSort}
+                        hide-checkbox-column
+                    ></lightning-datatable>
+                </div>
+            </div>
+
+            <!-- Create Payment Modal -->
+            <template if:true={showCreateModal}>
+                <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open" aria-modal="true">
+                    <div class="slds-modal__container slds-modal_large">
+                        <header class="slds-modal__header">
+                            <button
+                                class="slds-button slds-button_icon slds-modal__close"
+                                title="Close"
+                                onclick={closeCreateModal}
+                            >
+                                <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                                <span class="slds-assistive-text">Close</span>
+                            </button>
+                            <h2 class="slds-modal__title slds-hyphenate">
+                                <lightning-icon icon-name="utility:add" size="small" class="slds-m-right_x-small"></lightning-icon>
+                                Create New Payment
+                            </h2>
+                            <p class="slds-m-top_x-small">Fill in the payment details below</p>
+                        </header>
+                        <div class="slds-modal__content slds-p-around_medium">
+                            <form class="slds-form slds-form_stacked">
+                                <!-- Transaction Information Section -->
+                                <div class="slds-section slds-is-open">
+                                    <h3 class="slds-section__title slds-theme_shade">
+                                        <span class="slds-truncate slds-p-horizontal_small" title="Transaction Information">
+                                            <lightning-icon icon-name="utility:currency" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                            Transaction Information
+                                        </span>
+                                    </h3>
+                                    <div class="slds-section__content slds-p-around_small">
+                                        <div class="slds-grid slds-gutters slds-wrap">
+                                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                <lightning-input
+                                                    name="salesforceId"
+                                                    label="Salesforce ID"
+                                                    value={salesforceId}
+                                                    onchange={handleInputChange}
+                                                    required
+                                                    message-when-value-missing="Salesforce ID is required"
+                                                    class={salesforceIdClass}
+                                                ></lightning-input>
+                                                <template if:true={formErrors.salesforceId}>
+                                                    <div class="slds-form-element__help slds-text-color_error">{formErrors.salesforceId}</div>
+                                                </template>
+                                            </div>
+                                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                <lightning-input
+                                                    name="amount"
+                                                    label="Amount (IDR)"
+                                                    type="number"
+                                                    value={amount}
+                                                    onchange={handleInputChange}
+                                                    required
+                                                    min="1"
+                                                    step="1"
+                                                    message-when-value-missing="Amount is required"
+                                                    message-when-range-underflow="Amount must be greater than 0"
+                                                    class={amountClass}
+                                                ></lightning-input>
+                                                <template if:true={formErrors.amount}>
+                                                    <div class="slds-form-element__help slds-text-color_error">{formErrors.amount}</div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Payment Method Section -->
+                                <div class="slds-section slds-is-open slds-m-top_medium">
+                                    <h3 class="slds-section__title slds-theme_shade">
+                                        <span class="slds-truncate slds-p-horizontal_small" title="Payment Method">
+                                            <lightning-icon icon-name="utility:payment_gateway" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                            Payment Method
+                                        </span>
+                                    </h3>
+                                    <div class="slds-section__content slds-p-around_small">
+                                        <div class="slds-grid slds-gutters slds-wrap">
+                                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                <lightning-combobox
+                                                    name="paymentMethod"
+                                                    label="Payment Method"
+                                                    value={paymentMethod}
+                                                    options={paymentMethodOptions}
+                                                    onchange={handleInputChange}
+                                                    required
+                                                    placeholder="Select payment method"
+                                                    class={paymentMethodClass}
+                                                ></lightning-combobox>
+                                                <template if:true={formErrors.paymentMethod}>
+                                                    <div class="slds-form-element__help slds-text-color_error">{formErrors.paymentMethod}</div>
+                                                </template>
+                                            </div>
+                                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                <lightning-textarea
+                                                    name="paymentDetails"
+                                                    label="Payment Details"
+                                                    value={paymentDetails}
+                                                    onchange={handleInputChange}
+                                                    placeholder="Enter additional payment details (optional)"
+                                                    max-length="500"
+                                                    class={paymentDetailsClass}
+                                                ></lightning-textarea>
+                                                <template if:true={formErrors.paymentDetails}>
+                                                    <div class="slds-form-element__help slds-text-color_error">{formErrors.paymentDetails}</div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Customer Information Section -->
+                                <div class="slds-section slds-is-open slds-m-top_medium">
+                                    <h3 class="slds-section__title slds-theme_shade">
+                                        <span class="slds-truncate slds-p-horizontal_small" title="Customer Information">
+                                            <lightning-icon icon-name="utility:user" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                            Customer Information
+                                        </span>
+                                    </h3>
+                                    <div class="slds-section__content slds-p-around_small">
+                                        <div class="slds-grid slds-gutters slds-wrap">
+                                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                <lightning-input
+                                                    name="firstName"
+                                                    label="First Name"
+                                                    value={firstName}
+                                                    onchange={handleInputChange}
+                                                    required
+                                                    message-when-value-missing="First name is required"
+                                                    class={firstNameClass}
+                                                ></lightning-input>
+                                                <template if:true={formErrors.firstName}>
+                                                    <div class="slds-form-element__help slds-text-color_error">{formErrors.firstName}</div>
+                                                </template>
+                                            </div>
+                                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                <lightning-input
+                                                    name="lastName"
+                                                    label="Last Name"
+                                                    value={lastName}
+                                                    onchange={handleInputChange}
+                                                    required
+                                                    message-when-value-missing="Last name is required"
+                                                    class={lastNameClass}
+                                                ></lightning-input>
+                                                <template if:true={formErrors.lastName}>
+                                                    <div class="slds-form-element__help slds-text-color_error">{formErrors.lastName}</div>
+                                                </template>
+                                            </div>
+                                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                <lightning-input
+                                                    name="email"
+                                                    label="Email Address"
+                                                    type="email"
+                                                    value={email}
+                                                    onchange={handleInputChange}
+                                                    required
+                                                    message-when-value-missing="Email is required"
+                                                    message-when-type-mismatch="Please enter a valid email address"
+                                                    class={emailClass}
+                                                ></lightning-input>
+                                                <template if:true={formErrors.email}>
+                                                    <div class="slds-form-element__help slds-text-color_error">{formErrors.email}</div>
+                                                </template>
+                                            </div>
+                                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                <lightning-input
+                                                    name="phone"
+                                                    label="Phone Number (Optional)"
+                                                    type="tel"
+                                                    value={phone}
+                                                    onchange={handleInputChange}
+                                                    placeholder="Enter phone number"
+                                                    class={phoneClass}
+                                                ></lightning-input>
+                                                <template if:true={formErrors.phone}>
+                                                    <div class="slds-form-element__help slds-text-color_error">{formErrors.phone}</div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <footer class="slds-modal__footer">
+                            <lightning-button
+                                variant="neutral"
+                                label="Cancel"
+                                onclick={closeCreateModal}
+                                class="slds-m-right_x-small"
+                            ></lightning-button>
+                            <template if:false={isLoading}>
+                                <lightning-button
+                                    variant="brand"
+                                    label="Create Payment"
+                                    onclick={handleCreatePayment}
+                                    icon-name="utility:save"
+                                ></lightning-button>
+                            </template>
+                            <template if:true={isLoading}>
+                                <lightning-button
+                                    variant="brand"
+                                    label="Creating..."
+                                    onclick={handleCreatePayment}
+                                    disabled
+                                    icon-name="utility:spinner"
+                                ></lightning-button>
+                            </template>
+                        </footer>
+                    </div>
+                </section>
+                <div class="slds-backdrop slds-backdrop_open"></div>
+            </template>
+
+            <!-- Enhanced Payment Details Modal -->
+            <template if:true={showDetails}>
+                <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open" aria-modal="true">
+                    <div class="slds-modal__container slds-modal_large">
+                        <header class="slds-modal__header">
+                            <button
+                                class="slds-button slds-button_icon slds-modal__close"
+                                title="Close"
+                                onclick={handleCloseDetails}
+                            >
+                                <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                                <span class="slds-assistive-text">Close</span>
+                            </button>
+                            <h2 class="slds-modal__title slds-hyphenate">
+                                <lightning-icon icon-name="utility:preview" size="small" class="slds-m-right_x-small"></lightning-icon>
+                                Payment Details
+                            </h2>
+                        </header>
+                        <div class="slds-modal__content slds-p-around_medium">
+                            <template if:true={selectedPayment}>
+                                <div class="slds-grid slds-gutters slds-wrap">
+                                    <!-- Payment Information Section -->
+                                    <div class="slds-col slds-size_1-of-1">
+                                        <h3 class="slds-section__title slds-theme_shade slds-m-bottom_small">
+                                            <lightning-icon icon-name="utility:payment_gateway" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                            Payment Information
+                                        </h3>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Payment ID</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static slds-text-body_small">{selectedPayment.id}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Salesforce ID</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static slds-text-heading_small">{paymentSalesforceId}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Status</label>
+                                            <div class="slds-form-element__control">
+                                                <lightning-badge label={selectedPayment.transaction_status} variant={statusVariant}></lightning-badge>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Amount Information -->
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Amount</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static slds-text-heading_medium">{paymentAmount}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Gross Amount</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static">{paymentGrossAmount}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Currency</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static">{paymentCurrency}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Payment Method Information -->
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Payment Method</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static">{paymentMethodValue}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <template if:true={selectedPayment.payment_details}>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <div class="slds-form-element">
+                                                <label class="slds-form-element__label">Payment Details</label>
+                                                <div class="slds-form-element__control">
+                                                    <div class="slds-form-element__static">{selectedPayment.payment_details}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <!-- Date Information -->
+                                    <div class="slds-col slds-size_1-of-1 slds-m-top_medium">
+                                        <h3 class="slds-section__title slds-theme_shade slds-m-bottom_small">
+                                            <lightning-icon icon-name="utility:clock" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                            Date Information
+                                        </h3>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Created Date</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static">{paymentCreatedAt}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Due Date</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static">{paymentDueDate}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <template if:true={selectedPayment.transaction_time}>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                            <div class="slds-form-element">
+                                                <label class="slds-form-element__label">Transaction Time</label>
+                                                <div class="slds-form-element__control">
+                                                    <div class="slds-form-element__static">{selectedPayment.transaction_time}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <!-- Customer Information Section -->
+                                    <div class="slds-col slds-size_1-of-1 slds-m-top_medium">
+                                        <h3 class="slds-section__title slds-theme_shade slds-m-bottom_small">
+                                            <lightning-icon icon-name="utility:user" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                            Customer Information
+                                        </h3>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Customer Name</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static slds-text-heading_small">{paymentCustomerName}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <div class="slds-form-element">
+                                            <label class="slds-form-element__label">Email</label>
+                                            <div class="slds-form-element__control">
+                                                <div class="slds-form-element__static">{paymentEmail}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <template if:true={selectedPayment.payment_type}>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <div class="slds-form-element">
+                                                <label class="slds-form-element__label">Payment Type</label>
+                                                <div class="slds-form-element__control">
+                                                    <div class="slds-form-element__static">{selectedPayment.payment_type}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                        <footer class="slds-modal__footer">
+                            <lightning-button
+                                variant="neutral"
+                                label="Close"
+                                onclick={handleCloseDetails}
+                                class="slds-m-right_x-small"
+                            ></lightning-button>
+                            <lightning-button
+                                variant="brand"
+                                label="Edit"
+                                icon-name="utility:edit"
+                                onclick={openUpdateModal}
+                                class="slds-m-right_x-small"
+                            ></lightning-button>
+                            <lightning-button
+                                variant="destructive"
+                                label="Cancel Payment"
+                                icon-name="utility:ban"
+                                onclick={handleCancelPayment}
+                                disabled={isCancelDisabled}
+                            ></lightning-button>
+                        </footer>
+                    </div>
+                </section>
+                <div class="slds-backdrop slds-backdrop_open"></div>
+            </template>
+
+            <!-- Update Payment Modal -->
+            <template if:true={showUpdateModal}>
+                <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open" aria-modal="true">
+                    <div class="slds-modal__container">
+                        <header class="slds-modal__header">
+                            <button
+                                class="slds-button slds-button_icon slds-modal__close"
+                                title="Close"
+                                onclick={closeUpdateModal}
+                            >
+                                <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                                <span class="slds-assistive-text">Close</span>
+                            </button>
+                            <h2 class="slds-modal__title slds-hyphenate">
+                                <lightning-icon icon-name="utility:edit" size="small" class="slds-m-right_x-small"></lightning-icon>
+                                Update Payment
+                            </h2>
+                        </header>
+                        <div class="slds-modal__content slds-p-around_medium">
+                            <form class="slds-form slds-form_stacked">
+                                <!-- Amount Field with Better Validation -->
+                                <div class="slds-form-element">
+                                    <lightning-input
+                                        name="amount"
+                                        label="Amount (IDR)"
+                                        type="number"
+                                        value={updateAmount}
+                                        onchange={handleUpdateInputChange}
+                                        required
+                                        min="0.01"
+                                        step="1"
+                                        message-when-value-missing="Amount is required"
+                                        message-when-range-underflow="Amount must be greater than 0"
+                                        message-when-type-mismatch="Please enter a valid number"
+                                        class="slds-input"
+                                    ></lightning-input>
+                                    <template if:true={updateFormErrors.amount}>
+                                        <div class="slds-form-element__help slds-text-color_error">
+                                            {updateFormErrors.amount}
+                                        </div>
+                                    </template>
+                                </div>
+                                <!-- Status Field -->
+                                <div class="slds-form-element slds-m-top_small">
+                                    <lightning-combobox
+                                        name="status"
+                                        label="Payment Status"
+                                        value={updateStatus}
+                                        options={statusOptions}
+                                        onchange={handleUpdateInputChange}
+                                        required
+                                        placeholder="Select status"
+                                        message-when-value-missing="Status is required"
+                                        class="slds-combobox"
+                                    ></lightning-combobox>
+                                    <template if:true={updateFormErrors.status}>
+                                        <div class="slds-form-element__help slds-text-color_error">
+                                            {updateFormErrors.status}
+                                        </div>
+                                    </template>
+                                </div>
+                                <!-- Current Payment Information -->
+                                <template if:true={selectedPayment}>
+                                    <div class="slds-form-element slds-m-top_medium">
+                                        <h3 class="slds-text-heading_small slds-m-bottom_small">Current Payment Information</h3>
+                                        <div class="slds-box slds-theme_shade slds-p-around_small">
+                                            <div class="slds-grid slds-gutters slds-wrap">
+                                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                    <div class="slds-text-body_small">
+                                                        <strong>Payment ID:</strong> {selectedPayment.id}
+                                                    </div>
+                                                    <div class="slds-text-body_small slds-m-top_x-small">
+                                                        <strong>Current Amount:</strong> {paymentAmount}
+                                                    </div>
+                                                    <div class="slds-text-body_small slds-m-top_x-small">
+                                                        <strong>Currency:</strong> {paymentCurrency}
+                                                    </div>
+                                                </div>
+                                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                                    <div class="slds-text-body_small">
+                                                        <strong>Customer:</strong> {paymentCustomerName}
+                                                    </div>
+                                                    <div class="slds-text-body_small slds-m-top_x-small">
+                                                        <strong>Current Status:</strong> 
+                                                        <lightning-badge 
+                                                            label={selectedPayment.transaction_status} 
+                                                            variant={statusVariant}
+                                                            class="slds-m-left_x-small">
+                                                        </lightning-badge>
+                                                    </div>
+                                                    <div class="slds-text-body_small slds-m-top_x-small">
+                                                        <strong>Salesforce ID:</strong> {paymentSalesforceId}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </form>
+                        </div>
+                        <footer class="slds-modal__footer">
+                            <lightning-button
+                                variant="neutral"
+                                label="Cancel"
+                                onclick={closeUpdateModal}
+                                class="slds-m-right_x-small"
+                            ></lightning-button>
+                            <template if:false={isLoading}>
+                                <lightning-button
+                                    variant="brand"
+                                    label="Update Payment"
+                                    onclick={handleUpdatePayment}
+                                    icon-name="utility:save"
+                                ></lightning-button>
+                            </template>
+                            <template if:true={isLoading}>
+                                <lightning-button
+                                    variant="brand"
+                                    label="Updating..."
+                                    disabled
+                                    icon-name="utility:spinner"
+                                ></lightning-button>
+                            </template>
+                        </footer>
+                    </div>
+                </section>
+                <div class="slds-backdrop slds-backdrop_open"></div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

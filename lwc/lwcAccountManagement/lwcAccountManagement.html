@@ -1,0 +1,140 @@
+<template>
+    <lightning-card title="Account Management" icon-name="standard:account" variant="base">
+        
+        <!-- Action Button -->
+        <div slot="actions">
+            <lightning-button 
+                label="New Account"
+                name="newAccount"
+                onclick={handleClick}
+                variant="brand"
+                icon-name="utility:add">
+            </lightning-button>
+        </div>
+
+        <!-- Loading Spinner -->
+        <template if:true={isLoading}>
+            <div class="slds-align_absolute-center slds-p-around_medium">
+                <lightning-spinner alternative-text="Loading..." size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <!-- Account Counter -->
+        <div class="slds-p-around_medium">
+            <div class="slds-box slds-theme_default slds-m-bottom_medium">
+                <div class="slds-text-align_center">
+                    <h2 class="slds-text-heading_large slds-text-color_default">
+                        Total Accounts
+                    </h2>
+                    <div class="slds-text-heading_large slds-text-color_success slds-m-top_small">
+                        <lightning-formatted-number value={accountCount}></lightning-formatted-number>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </lightning-card>
+
+    <!-- Modal for New Account -->
+    <template if:true={showModal}>
+        <section role="dialog" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <!-- Modal Header -->
+                <header class="slds-modal__header">
+                    <lightning-button 
+                        icon-name="utility:close"
+                        onclick={closeModal}
+                        variant="base"
+                        class="slds-modal__close">
+                    </lightning-button>
+                    <h2 class="slds-text-heading_medium">Create New Account</h2>
+                </header>
+                
+                <!-- Modal Body -->
+                <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-form slds-form_stacked">
+                        
+                        <!-- Account Name -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">
+                                <abbr class="slds-required">*</abbr> Account Name
+                            </label>
+                            <lightning-input 
+                                name="accountName"
+                                value={accountName}
+                                placeholder="Enter account name"
+                                onchange={handleInputChange}
+                                required>
+                            </lightning-input>
+                        </div>
+
+                        <!-- Account Type -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Type</label>
+                            <lightning-combobox
+                                name="accountType"
+                                value={accountType}
+                                placeholder="Select Account Type"
+                                options={typeOptions}
+                                onchange={handleInputChange}>
+                            </lightning-combobox>
+                        </div>
+
+                        <!-- Industry -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Industry</label>
+                            <lightning-combobox
+                                name="industry"
+                                value={industry}
+                                placeholder="Select Industry"
+                                options={industryOptions}
+                                onchange={handleInputChange}>
+                            </lightning-combobox>
+                        </div>
+
+                        <!-- Phone -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Phone</label>
+                            <lightning-input 
+                                type="tel"
+                                name="phone"
+                                value={phone}
+                                placeholder="Enter phone number"
+                                onchange={handleInputChange}>
+                            </lightning-input>
+                        </div>
+
+                        <!-- Website -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <label class="slds-form-element__label">Website</label>
+                            <lightning-input 
+                                type="url"
+                                name="website"
+                                value={website}
+                                placeholder="https://example.com"
+                                onchange={handleInputChange}>
+                            </lightning-input>
+                        </div>
+
+                    </div>
+                </div>
+                
+                <!-- Modal Footer -->
+                <footer class="slds-modal__footer">
+                    <lightning-button 
+                        label="Cancel"
+                        onclick={closeModal}
+                        variant="neutral">
+                    </lightning-button>
+                    <lightning-button 
+                        label="Create Account"
+                        onclick={createNewAccount}
+                        variant="brand"
+                        disabled={isLoading}>
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+</template>

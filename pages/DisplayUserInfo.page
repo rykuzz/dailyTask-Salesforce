@@ -1,0 +1,17 @@
+<apex:page >
+    
+    <h1>User Information</h1>
+    
+    <p>
+        Hello, {!$User.FirstName}! Welcome back.
+    </p>
+
+    <!-- You can also display other user fields like this: -->
+    <p>
+        Your full name is: {!$User.FirstName} {!$User.LastName}
+    </p>
+    <p>
+        Your email is: {!$User.Email}
+    </p>
+
+</apex:page>

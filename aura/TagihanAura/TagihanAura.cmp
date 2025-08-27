@@ -1,0 +1,221 @@
+<aura:component controller="TagihanController" implements="flexipage:availableForAllPageTypes,force:appHostable">
+    <aura:attribute name="tagihanList" type="List" default="[]"/>
+    <aura:attribute name="allData" type="List" default="[]"/>
+    <aura:attribute name="isLoading" type="Boolean" default="true"/>
+    
+    <!-- Pagination attributes -->
+    <aura:attribute name="pageSize" type="Integer" default="5"/>
+    <aura:attribute name="currentPage" type="Integer" default="1"/>
+    <aura:attribute name="totalRecords" type="Integer" default="0"/>
+    <aura:attribute name="totalPages" type="Integer" default="0"/>
+    
+    <!-- Edit Modal attributes -->
+    <aura:attribute name="showEditModal" type="Boolean" default="false"/>
+    <aura:attribute name="selectedTagihan" type="Object"/>
+    <aura:attribute name="editPaymentMethod" type="String"/>
+    <aura:attribute name="editAmount" type="Decimal"/>
+    <aura:attribute name="editStatus" type="String"/>
+    <aura:attribute name="isSaving" type="Boolean" default="false"/>
+    
+    <aura:handler name="init" value="{!this}" action="{!c.doInit}"/>
+    
+    <lightning:card title="Daftar Tagihan" iconName="standard:orders">
+        <aura:if isTrue="{!v.isLoading}">
+            <div class="slds-align_absolute-center slds-p-around_medium">
+                <lightning:spinner alternativeText="Loading..." size="medium" />
+                <div class="slds-text-align_center slds-m-top_small">
+                    <p class="slds-text-body_small">Loading tagihan data...</p>
+                </div>
+            </div>
+        </aura:if>
+        
+        <aura:if isTrue="{!not(v.isLoading)}">
+            <!-- Data info -->
+            <div class="slds-grid slds-gutters slds-p-horizontal_medium slds-p-vertical_x-small">
+                <div class="slds-col">
+                    <p class="slds-text-body_small slds-text-color_weak">
+                        Showing {!((v.currentPage - 1) * v.pageSize) + 1} to 
+                        {!v.currentPage * v.pageSize > v.totalRecords ? v.totalRecords : v.currentPage * v.pageSize} 
+                        of {!v.totalRecords} records
+                    </p>
+                </div>
+            </div>
+            
+            <div class="slds-scrollable_x">
+                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                    <thead>
+                        <tr class="slds-line-height_reset">
+                            <th class="slds-text-title_caps slds-text-align_center" scope="col">
+                                <div class="slds-truncate" title="Customer">Customer</div>
+                            </th>
+                            <th class="slds-text-title_caps slds-text-align_center" scope="col">
+                                <div class="slds-truncate" title="Payment Method">Payment Method</div>
+                            </th>
+                            <th class="slds-text-title_caps slds-text-align_center" scope="col">
+                                <div class="slds-truncate" title="Amount">Amount</div>
+                            </th>
+                            <th class="slds-text-title_caps slds-text-align_center" scope="col">
+                                <div class="slds-truncate" title="Status">Status</div>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <aura:iteration items="{!v.tagihanList}" var="tagihan" indexVar="index">
+                            <tr class="slds-hint-parent" style="cursor: pointer;" onclick="{!c.handleRowClick}" data-index="{!index}">
+                                <td data-label="Customer" class="slds-text-align_center">
+                                    <div class="slds-truncate" title="{!tagihan.Customer__r.Name}">
+                                        {!tagihan.Customer__r.Name}
+                                    </div>
+                                </td>
+                                <td data-label="Payment Method" class="slds-text-align_center">
+                                    <lightning:badge label="{!tagihan.Payment_Method__c}" 
+                                        variant="{!tagihan.Payment_Method__c == 'Credit Card' ? 'inverse' : 
+                                                (tagihan.Payment_Method__c == 'Bank Transfer' ? 'success' : 'brand')}"/>
+                                </td>
+                                <td data-label="Amount" class="slds-text-align_center">
+                                    <div class="slds-truncate" title="{!tagihan.Amount__c}">
+                                        <lightning:formattedNumber value="{!tagihan.Amount__c}" 
+                                            currencyCode="IDR"
+                                            minimumFractionDigits="0"
+                                            maximumFractionDigits="0"/>
+                                    </div>
+                                </td>
+                                <td data-label="Status" class="slds-text-align_center">
+                                    <lightning:badge label="{!tagihan.Status__c}" 
+                                        variant="{!tagihan.Status__c == 'Paid' ? 'success' : 
+                                                (tagihan.Status__c == 'Pending' ? 'warning' : 
+                                                (tagihan.Status__c == 'Cancel' ? 'error' : 'inverse'))}"/>
+                                </td>
+                            </tr>
+                        </aura:iteration>
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination Controls -->
+            <div class="slds-card__footer">
+                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                    <div class="slds-col">
+                        <p class="slds-text-body_small slds-text-color_weak">
+                            Page {!v.currentPage} of {!v.totalPages}
+                        </p>
+                    </div>
+                    <div class="slds-col slds-no-flex">
+                        <div class="slds-button-group" role="group">
+                            <lightning:button 
+                                variant="neutral" 
+                                label="Previous" 
+                                iconName="utility:chevronleft"
+                                iconPosition="left"
+                                disabled="{!v.currentPage == 1}"
+                                onclick="{!c.handlePrevious}"/>
+                            <lightning:button 
+                                variant="neutral" 
+                                label="Next" 
+                                iconName="utility:chevronright"
+                                iconPosition="right"
+                                disabled="{!v.currentPage == v.totalPages}"
+                                onclick="{!c.handleNext}"/>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <aura:if isTrue="{!v.tagihanList.length == 0}">
+                <div class="slds-text-align_center slds-p-around_medium">
+                    <div class="slds-illustration slds-illustration_small">
+                        <lightning:icon iconName="utility:database" size="large" class="slds-m-bottom_small"/>
+                        <div class="slds-text-heading_medium slds-m-bottom_x-small">No Data</div>
+                        <p class="slds-text-body_regular">Tidak ada data tagihan yang ditemukan.</p>
+                    </div>
+                </div>
+            </aura:if>
+        </aura:if>
+    </lightning:card>
+    
+    <!-- Edit Modal -->
+    <aura:if isTrue="{!v.showEditModal}">
+        <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <lightning:buttonIcon 
+                        iconName="utility:close" 
+                        onclick="{!c.handleCloseModal}" 
+                        alternativeText="close"
+                        variant="bare-inverse" 
+                        class="slds-modal__close"/>
+                    <h2 class="slds-text-heading_medium slds-hyphenate">
+                        Edit Tagihan - {!v.selectedTagihan.Name}
+                    </h2>
+                </header>
+                
+                <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-form slds-form_stacked">
+                        <!-- Customer (Read-only) -->
+                        <div class="slds-form-element">
+                            <label class="slds-form-element__label">Customer (Read-only)</label>
+                            <div class="slds-form-element__control">
+                                <lightning:input 
+                                    type="text" 
+                                    value="{!v.selectedTagihan.Customer__r.Name}" 
+                                    disabled="true"/>
+                            </div>
+                        </div>
+                        
+                        <!-- Payment Method -->
+                        <div class="slds-form-element">
+                            <label class="slds-form-element__label">Payment Method</label>
+                            <div class="slds-form-element__control">
+                                <select class="slds-select" aura:id="paymentMethodSelect" onchange="{!c.handlePaymentMethodChange}">
+                                    <option value="">-- Select Payment Method --</option>
+                                    <option value="Credit Card">Credit Card</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="E-Wallet">E-Wallet</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <!-- Amount -->
+                        <div class="slds-form-element">
+                            <label class="slds-form-element__label">Amount</label>
+                            <div class="slds-form-element__control">
+                                <lightning:input 
+                                    type="number" 
+                                    value="{!v.editAmount}"
+                                    onchange="{!c.handleAmountChange}"
+                                    formatter="currency"/>
+                            </div>
+                        </div>
+                        
+                        <!-- Status -->
+                        <div class="slds-form-element">
+                            <label class="slds-form-element__label">Status</label>
+                            <div class="slds-form-element__control">
+                                <select class="slds-select" aura:id="statusSelect" onchange="{!c.handleStatusChange}">
+                                    <option value="">-- Select Status --</option>
+                                    <option value="Pending">Pending</option>
+                                    <option value="Paid">Paid</option>
+                                    <option value="Cancel">Cancel</option>
+                                    <option value="Refund">Refund</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <footer class="slds-modal__footer">
+                    <lightning:button 
+                        variant="neutral" 
+                        label="Cancel" 
+                        onclick="{!c.handleCloseModal}"/>
+                    <lightning:button 
+                        variant="brand" 
+                        label="{!v.isSaving ? 'Saving...' : 'Save'}" 
+                        onclick="{!c.handleSave}"
+                        disabled="{!v.isSaving}"/>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </aura:if>
+</aura:component>
